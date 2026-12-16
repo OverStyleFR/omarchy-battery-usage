@@ -162,4 +162,8 @@ if ! store_sample >/dev/null 2>&1; then
   store_sample >/dev/null 2>&1 || echo "battery-power-sample: failed to store sample" >&2
 fi
 
-printf '%s %s %s\n' "$epoch" "$discharge_watts" "$charge_watts"
+if ((percent_count > 0)); then
+  awk -v e="$epoch" -v d="$discharge_watts" -v c="$charge_watts" -v p="$battery_percent_sql" 'BEGIN { printf "%s %s %s %.1f\n", e, d, c, p }'
+else
+  printf '%s %s %s -\n' "$epoch" "$discharge_watts" "$charge_watts"
+fi

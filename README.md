@@ -114,6 +114,10 @@ the widget.
 
 Data is stored in `~/.local/state/tomv.battery-usage/power.db`.
 
+The consumption graph and the web dashboard show the battery level next to the
+watts when you hover a point, and the CSV/JSON export carries a `battery_percent`
+column. Samples recorded without a level (older databases) show watts only.
+
 ## Battery session rules
 
 Each persisted sample includes battery percentage and a normalized power state
