@@ -31,8 +31,28 @@ spec = importlib.util.spec_from_file_location("battery_dashboard", module_path)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
-assert module.load_history() == [(100, 8.0, 0.0), (160, 7.0, 0.0), (220, 0.0, 12.0)]
+assert module.load_history() == [(100, 8.0, 0.0, 80.0), (160, 7.0, 0.0, 79.0), (220, 0.0, 12.0, 79.0)]
 assert module.latest_sample() == (0.0, 12.0)
 assert module.retained_stats() == {"count": 2, "coverageSeconds": 60}
 print("PASS: web dashboard reads the evolved sample schema")
+PY
+
+# A database from before the battery column existed still serves history, without a level.
+legacy_home="$(mktemp -d)"
+trap 'rm -rf "$test_home" "$legacy_home"' EXIT
+legacy_db="$legacy_home/.local/state/tomv.battery-usage/power.db"
+mkdir -p "$(dirname "$legacy_db")"
+sqlite3 "$legacy_db" <<'SQL'
+CREATE TABLE samples (epoch INTEGER PRIMARY KEY, discharge_watts REAL NOT NULL, charge_watts REAL NOT NULL);
+INSERT INTO samples VALUES (100, 8.0, 0.0);
+SQL
+HOME="$legacy_home" python3 - "$repo_root/webapp/server.py" <<'PY'
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("battery_dashboard", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+assert module.load_history() == [(100, 8.0, 0.0, None)]
+print("PASS: web dashboard history works without the battery column")
 PY

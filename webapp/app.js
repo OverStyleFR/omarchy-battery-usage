@@ -425,7 +425,7 @@ function drawHistory() {
     ctx.fillStyle = selectedColor;
     ctx.fill();
     drawChip(ctx, selectedX, padding.top + 8, [
-      `${isCharging ? "CHARGE" : "DRAIN"} ${formatWatts(selectedWatts)}`,
+      `${isCharging ? "CHARGE" : "DRAIN"} ${formatWatts(selectedWatts)}${selected[3] == null ? "" : ` · ${Math.round(selected[3])}%`}`,
       formatDateTime(selected[0], true),
     ], {
       left: padding.left,
@@ -547,8 +547,8 @@ async function loadDashboard() {
     ]);
     applyTheme(theme);
     state.summary = summary;
-    state.history = (history.samples || []).map(([epoch, discharge, charge = 0]) => [
-      Number(epoch), Number(discharge), Number(charge),
+    state.history = (history.samples || []).map(([epoch, discharge, charge = 0, level = null]) => [
+      Number(epoch), Number(discharge), Number(charge), level === null ? null : Number(level),
     ]);
     state.daily = (daily.days || []).map(([day, value]) => [String(day), Number(value)]);
     state.chargeDaily = (daily.chargeDays || []).map(([day, value]) => [String(day), Number(value)]);

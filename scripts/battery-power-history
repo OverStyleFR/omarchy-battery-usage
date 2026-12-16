@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# With no option, print recent samples in the legacy format. --sessions emits
+# With no option, print recent samples (epoch, discharge W, charge W, battery % or "-"). --sessions emits
 # tab-separated charge/discharge sessions for the native history panel, and
 # --summary emits completed-session counts and average durations. --activity
 # emits the compact AC-connection and charging-state activity contract.
@@ -13,7 +13,7 @@ if [[ "$mode" != "--sessions" && "$mode" != "--summary" && "$mode" != "--activit
   n="$mode"
   [[ "$n" =~ ^[0-9]+$ ]] || n=24000
   sqlite3 -separator ' ' "$db" \
-    "SELECT epoch, discharge_watts, charge_watts FROM (SELECT epoch, discharge_watts, charge_watts FROM samples ORDER BY epoch DESC LIMIT $n) ORDER BY epoch ASC;"
+    "SELECT epoch, discharge_watts, charge_watts, COALESCE(printf('%.1f', battery_percent), '-') FROM (SELECT epoch, discharge_watts, charge_watts, battery_percent FROM samples ORDER BY epoch DESC LIMIT $n) ORDER BY epoch ASC;"
   exit 0
 fi
 

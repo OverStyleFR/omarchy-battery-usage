@@ -49,19 +49,21 @@ def query_all(sql: str, params: tuple = ()) -> list[sqlite3.Row]:
         return []
 
 
-def load_history(min_epoch: int | None = None, max_rows: int | None = None) -> list[tuple[int, float, float]]:
+def load_history(min_epoch: int | None = None, max_rows: int | None = None) -> list[tuple[int, float, float, float | None]]:
     """Fetch recorded samples, oldest first, via the indexed epoch column."""
     conditions = ["(discharge_watts > ? OR charge_watts > ?)"]
     params: list[object] = [MIN_DISCHARGE_WATTS, MIN_CHARGE_WATTS]
     if min_epoch is not None:
         conditions.append("epoch >= ?")
         params.append(min_epoch)
-    sql = "SELECT epoch, discharge_watts, charge_watts FROM samples WHERE " + " AND ".join(conditions)
+    sql = "SELECT epoch, discharge_watts, charge_watts, battery_percent FROM samples WHERE " + " AND ".join(conditions)
     if max_rows is not None:
         sql += " LIMIT ?"
         params.append(max_rows)
     rows = query_all(sql, tuple(params))
-    return [(row[0], row[1], row[2]) for row in rows]
+    if not rows and "battery_percent" in sql:  # database from before the battery column existed
+        rows = query_all(sql.replace("battery_percent", "NULL"), tuple(params))
+    return [(row[0], row[1], row[2], None if row[3] is None else round(row[3], 1)) for row in rows]
 
 
 def latest_sample() -> tuple[float, float]:
@@ -128,7 +130,7 @@ def parse_minutes(query: dict[str, list[str]], default: float | None = 60) -> fl
     return value
 
 
-def downsample(points: list[tuple[int, float, float]], limit: int = MAX_CHART_POINTS) -> list[tuple[int, float, float]]:
+def downsample(points: list[tuple[int, float, float, float | None]], limit: int = MAX_CHART_POINTS) -> list[tuple[int, float, float, float | None]]:
     if len(points) <= limit:
         return points
 
@@ -148,12 +150,12 @@ def downsample(points: list[tuple[int, float, float]], limit: int = MAX_CHART_PO
     return [points[index] for index in sorted(selected)]
 
 
-def discharge_points(points: list[tuple[int, float, float]]) -> list[tuple[int, float]]:
-    return [(epoch, discharge_watts) for epoch, discharge_watts, _ in points if discharge_watts > MIN_DISCHARGE_WATTS]
+def discharge_points(points: list[tuple[int, float, float, float | None]]) -> list[tuple[int, float]]:
+    return [(epoch, discharge_watts) for epoch, discharge_watts, _, _ in points if discharge_watts > MIN_DISCHARGE_WATTS]
 
 
-def charge_points(points: list[tuple[int, float, float]]) -> list[tuple[int, float]]:
-    return [(epoch, charge_watts) for epoch, _, charge_watts in points if charge_watts > MIN_CHARGE_WATTS]
+def charge_points(points: list[tuple[int, float, float, float | None]]) -> list[tuple[int, float]]:
+    return [(epoch, charge_watts) for epoch, _, charge_watts, _ in points if charge_watts > MIN_CHARGE_WATTS]
 
 
 def calculate_stats(points: list[tuple[int, float]]) -> dict[str, float | int]:
@@ -365,8 +367,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     )
                     return
 
-                lines = ["epoch,discharge_watts,charge_watts"]
-                lines.extend(f"{epoch},{discharge:.3f},{charge:.3f}" for epoch, discharge, charge in points)
+                lines = ["epoch,discharge_watts,charge_watts,battery_percent"]
+                lines.extend(f"{epoch},{discharge:.3f},{charge:.3f},{'' if level is None else level}" for epoch, discharge, charge, level in points)
                 self.send_bytes(
                     ("\n".join(lines) + "\n").encode("utf-8"),
                     "text/csv; charset=utf-8",

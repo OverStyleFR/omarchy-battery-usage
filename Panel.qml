@@ -231,18 +231,18 @@ Panel {
     return root.sessionDateTime(root.activityPresentation.lastChargeAt)
   }
 
-  function sampleLine(epoch, dischargeWatts, chargeWatts) {
-    samples.push({ t: epoch, w: dischargeWatts, c: chargeWatts })
+  function sampleLine(epoch, dischargeWatts, chargeWatts, level) {
+    samples.push({ t: epoch, w: dischargeWatts, c: chargeWatts, p: level })
     var cap = 24000
     if (samples.length > cap) samples.splice(0, samples.length - cap)
     samplesRevision++
   }
 
-  function onSample(epoch, dischargeWatts, chargeWatts) {
+  function onSample(epoch, dischargeWatts, chargeWatts, level) {
     currentWatts = dischargeWatts
     currentChargeWatts = chargeWatts
     if (dischargeWatts > 0.05 || chargeWatts > 0.05) {
-      sampleLine(epoch, dischargeWatts, chargeWatts)
+      sampleLine(epoch, dischargeWatts, chargeWatts, level)
     }
     recomputeStats()
     updateTrend()
@@ -260,7 +260,8 @@ Panel {
       var chargeWatts = parts.length >= 3 ? Number(parts[2]) : 0
       if (!isFinite(t) || !isFinite(dischargeWatts) || !isFinite(chargeWatts)) continue
       if (dischargeWatts <= 0.05 && chargeWatts <= 0.05) continue
-      list.push({ t: t, w: dischargeWatts, c: chargeWatts })
+      var level = parts.length >= 4 ? Number(parts[3]) : NaN
+      list.push({ t: t, w: dischargeWatts, c: chargeWatts, p: isFinite(level) ? level : -1 })
       if (list.length > cap) list.shift()
     }
     samples = list
@@ -525,6 +526,7 @@ Panel {
 
       ctx.font = Style.font.family + " " + Style.font.bodySmall + "px"
       var chipText = (hoveringCharge ? "CHARGE " : "DRAIN ") + root.formatWatts(hoveredWatts)
+        + (hovered.p >= 0 ? "  ·  " + Math.round(hovered.p) + "%" : "")
       var chipW = ctx.measureText(chipText).width + Style.space(12)
       var chipH = Style.space(16)
       var chipX = Math.max(padL, Math.min(hx - chipW / 2, padL + pw - chipW))
@@ -557,7 +559,8 @@ Panel {
           var dischargeWatts = Number(parts[1])
           var chargeWatts = parts.length >= 3 ? Number(parts[2]) : 0
           if (isFinite(t) && isFinite(dischargeWatts) && isFinite(chargeWatts)) {
-            root.onSample(t, dischargeWatts, chargeWatts)
+            var level = parts.length >= 4 ? Number(parts[3]) : NaN
+            root.onSample(t, dischargeWatts, chargeWatts, isFinite(level) ? level : -1)
           }
         }
       }
